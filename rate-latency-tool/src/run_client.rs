@@ -233,6 +233,7 @@ pub async fn run_client(
                         tick: None,
                         tx_type: Some("TargetTpu".to_string()),
                         num_transaction_in_block: None,
+                        skipped_current_leader: None,
                     };
                     (copy_tx_id, tx, record)
                 },

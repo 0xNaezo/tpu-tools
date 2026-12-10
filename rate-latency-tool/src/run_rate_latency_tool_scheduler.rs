@@ -6,7 +6,9 @@ use {
     solana_measure::measure::Measure,
     solana_tpu_client_next::{
         ConnectionWorkersSchedulerError, SendTransactionStats, WireTransaction,
-        connection_workers_scheduler::{ConnectionWorkersSchedulerConfig, setup_endpoint},
+        connection_workers_scheduler::{
+            ConnectionWorkersSchedulerConfig, setup_endpoint, skip_current_leader,
+        },
         workers_cache::{WorkersCache, WorkersCacheError, shutdown_worker},
     },
     solana_tpu_tools_common::leader_updater::LeaderUpdaterWithSlot,
@@ -57,8 +59,17 @@ where
 
             next_leaders.clear();
             leader_updater.next_leaders(leaders_fanout.connect, &mut next_leaders);
-            select_unique_leaders(&next_leaders, leaders_fanout.connect, &mut connect_leaders);
-            select_unique_leaders(&next_leaders, leaders_fanout.send, &mut send_leaders);
+            // Send to the following leaders instead if the transaction would reach the current
+            // leader after its window ends, as `ConnectionWorkersScheduler` does.
+            let skip =
+                skip_current_leader(leader_updater.leader_window_end(), &workers, &next_leaders);
+            let candidates = if skip {
+                &next_leaders[1..]
+            } else {
+                &next_leaders[..]
+            };
+            select_unique_leaders(candidates, leaders_fanout.connect, &mut connect_leaders);
+            select_unique_leaders(candidates, leaders_fanout.send, &mut send_leaders);
             debug!(
                 "Connect leaders: {connect_leaders:?}, send leaders: {send_leaders:?} for slot \
                  {current_slot}, leader_fanout: {leaders_fanout:?}."
@@ -84,6 +95,7 @@ where
             // hence we can neglect generating/sending time for ticking.
             let mut measure_generate_send = Measure::start("generate_send");
             let (transaction_id, transaction, mut record) = build_tx(current_slot);
+            record.skipped_current_leader = Some(skip);
             for new_leader in &send_leaders {
                 if !workers.contains(new_leader) {
                     warn!(

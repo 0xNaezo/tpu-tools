@@ -48,6 +48,9 @@ pub struct CSVRecord {
     pub tick: Option<u64>,
     pub tx_type: Option<String>,
     pub num_transaction_in_block: Option<usize>,
+    /// Whether the scheduler skipped the current leader because the transaction would reach it
+    /// after its leader window ends. Only known for transactions sent by this tool.
+    pub skipped_current_leader: Option<bool>,
 }
 
 impl CSVRecord {
@@ -65,6 +68,7 @@ impl CSVRecord {
             "tick",
             "tx_type",
             "num_transaction_in_block",
+            "skipped_current_leader",
         ]
     }
 
@@ -101,6 +105,9 @@ impl CSVRecord {
             self.tx_type.clone().unwrap_or_default(),
             self.num_transaction_in_block
                 .map(|num| num.to_string())
+                .unwrap_or_default(),
+            self.skipped_current_leader
+                .map(|skipped| skipped.to_string())
                 .unwrap_or_default(),
         ]
     }
@@ -164,6 +171,7 @@ pub async fn run_csv_writer(
                                 pending_txs.lock().unwrap().remove(&transaction_id)
                         {
                             record.tx_status = pending.tx_status;
+                            record.skipped_current_leader = pending.skipped_current_leader;
                         }
 
                         if let Err(e) = writer_sender.send(record.as_csv_record()) {

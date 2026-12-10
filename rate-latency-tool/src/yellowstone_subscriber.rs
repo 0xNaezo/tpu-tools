@@ -517,6 +517,7 @@ fn try_build_csv_record_with_classification(
             tick: None,
             tx_type: Some(tx_type.to_string()),
             num_transaction_in_block: None,
+            skipped_current_leader: None,
         });
     }
     // not your tx
@@ -533,6 +534,7 @@ fn try_build_csv_record_with_classification(
         tick: None,
         tx_type: Some(tx_type.to_string()),
         num_transaction_in_block: None,
+        skipped_current_leader: None,
     })
 }
 
